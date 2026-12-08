@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>星河圣诞树</title>
-<meta name="claude:search" content="一棵由上万个发光粒子组成的 3D 圣诞树网页：夜空、落雪、金色螺旋灯带和树顶的星。可以拖动旋转，轻点让它散成星河再聚拢；写下愿望，文字会化作光点飞上树顶，挂成一颗新的灯。还有音乐盒版《平安夜》和圣诞倒计时。Interactive particle Christmas tree, holiday greeting card.">
+<meta name="claude:search" content="一棵由上万个发光粒子组成的 3D 圣诞树网页：夜空、落雪、金色螺旋灯带和树顶的星。可以拖动旋转，轻点让它散成星河再聚拢；写下愿望，文字会化作光点飞上树顶，挂成一颗新的灯。打开时先是一张「点开看看」的礼物卡，点开后音乐盒版《平安夜》和《铃儿响叮当》响起，还有圣诞倒计时。Interactive particle Christmas tree, holiday greeting card.">
 <meta name="description" content="一棵由星光组成的圣诞树：拖动旋转，轻点散成星河，写下愿望让它飞上树顶。">
 <meta name="theme-color" content="#03070c">
 <style>
@@ -49,6 +49,19 @@ footer>*{pointer-events:auto}
 .hint{margin:0;font-size:13px;color:rgba(246,239,226,.5)}
 .nogl{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,88vw);text-align:center;color:var(--mute)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.gift{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:radial-gradient(70% 55% at 50% 50%,rgba(3,7,12,.25),rgba(3,7,12,.8));cursor:pointer;transition:opacity .9s,visibility .9s}
+.gift.gone{opacity:0;visibility:hidden}
+.card{display:grid;justify-items:center;gap:16px;text-align:center}
+.card p{margin:0}
+.box{width:68px;height:68px;color:var(--gold);filter:drop-shadow(0 0 14px rgba(255,207,122,.55))}
+.k{font-size:17px;color:var(--mute)}
+.card h2{margin:0;font:italic 400 clamp(42px,7vw,68px)/1.05 var(--serif);letter-spacing:-.02em;text-shadow:0 0 30px rgba(255,207,122,.4)}
+.open{height:54px;padding:0 36px;margin-top:6px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffdc95,#e6a447);color:#2a1604;font:600 18px var(--sans);cursor:pointer;box-shadow:0 0 40px rgba(255,190,90,.35);animation:glow 2.4s ease-in-out infinite}
+.open:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.s{font-size:13px;color:rgba(246,239,226,.55)}
+.np{margin:0;min-height:1.4em;font-size:13px;color:var(--gold);text-align:center}
+body.wait header,body.wait footer{opacity:0;visibility:hidden;animation:none}
+@keyframes glow{50%{box-shadow:0 0 72px rgba(255,190,90,.62)}}
 @media(max-width:600px){
 header{flex-direction:column;gap:8px;padding-top:max(22px,env(safe-area-inset-top))}
 .sub{font-size:15px;margin-top:6px}
@@ -59,13 +72,22 @@ header{flex-direction:column;gap:8px;padding-top:max(22px,env(safe-area-inset-to
 .bar input{padding:0 10px}
 .hint{display:none}
 }
-@media(prefers-reduced-motion:reduce){header,footer{animation:none}}
+@media(prefers-reduced-motion:reduce){header,footer,.open{animation:none}}
 </style>
 </head>
-<body>
+<body class="wait">
 <canvas id="gl" role="img" aria-label="由发光粒子组成的 3D 圣诞树，可拖动旋转"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="vig" aria-hidden="true"></div>
+<div class="gift" id="gift">
+  <div class="card">
+    <svg class="box" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="11" y="27" width="42" height="29" rx="2"/><rect x="8" y="19" width="48" height="9" rx="2"/><path d="M32 19v37"/><path d="M32 19c-3-9-14-12-14-5 0 4 7 5 14 5zM32 19c3-9 14-12 14-5 0 4-7 5-14 5z"/></svg>
+    <p class="k">有一份圣诞礼物，等你打开</p>
+    <h2>Merry Christmas</h2>
+    <button class="open" id="open" type="button" autofocus>点开看看</button>
+    <p class="s">有音乐，记得打开声音</p>
+  </div>
+</div>
 <header id="hd">
   <div>
     <h1>Merry Christmas</h1>
@@ -78,6 +100,7 @@ header{flex-direction:column;gap:8px;padding-top:max(22px,env(safe-area-inset-to
   </div>
 </header>
 <footer id="ft">
+  <p class="np" id="np" aria-live="polite"></p>
   <p class="count" id="cnt">树上还没有愿望，写下第一个吧</p>
   <div class="row">
     <button class="ib" id="snd" type="button" aria-pressed="false" aria-label="播放音乐盒《平安夜》" title="音乐">
@@ -231,9 +254,8 @@ const spr=document.createElement('canvas');spr.width=spr.height=64;{
   s.fillStyle=g;s.fillRect(0,0,64,64);}
 
 /* ---------- state ---------- */
-let T=0,last=performance.now(),rot=.6,spin=0,ex=reduce?0:1,exT=ex,wishT=9,flare=0,mx=0,camX=0,drag=null,wish=null,nextShoot=4;
+let T=0,last=performance.now(),rot=.6,spin=0,ex=1,exT=1,wishT=9,flare=0,mx=0,camX=0,drag=null,wish=null,nextShoot=4;
 const sparks=[],shoots=[];
-if(!reduce)setTimeout(()=>{exT=0;},450);
 const ease=x=>x*x*(3-2*x);
 
 function drawStar(x,y,s,al){
@@ -352,49 +374,111 @@ cv.addEventListener('pointerup',endDrag);
 cv.addEventListener('pointercancel',()=>{drag=null;cv.style.cursor='';});
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')mx=0;});
 
-/* ---------- music box: Silent Night (Gruber, 1818) ---------- */
-const MEL=[[67,1.5],[69,.5],[67,1],[64,3],[67,1.5],[69,.5],[67,1],[64,3],[74,2],[74,1],[71,3],[72,2],[72,1],[67,3],
+/* ---------- music: Silent Night (Gruber, 1818) and Jingle Bells (Pierpont, 1857), both public domain ---------- */
+const SN=[[67,1.5],[69,.5],[67,1],[64,3],[67,1.5],[69,.5],[67,1],[64,3],[74,2],[74,1],[71,3],[72,2],[72,1],[67,3],
 [69,2],[69,1],[72,1.5],[71,.5],[69,1],[67,1.5],[69,.5],[67,1],[64,3],[69,2],[69,1],[72,1.5],[71,.5],[69,1],[67,1.5],[69,.5],[67,1],[64,3],
 [74,2],[74,1],[77,1.5],[74,.5],[71,1],[72,3],[76,3],[72,1.5],[67,.5],[64,1],[67,1.5],[65,.5],[62,1],[60,6]];
-const EV=[];{
-  let t=0;for(const[m,d]of MEL){EV.push([t,m+12,.3]);t+=d;}
+const JB=[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],
+[65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],[64,1],[62,1],[62,1],[64,1],[62,2],[67,2],
+[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],
+[65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],[67,1],[67,1],[65,1],[62,1],[60,4]];
+const TRK=[];
+{ // event: [time in units, kind 0 note / 1 pad / 2 sleigh bell, midi, volume, length]
+  const ev=[];let t=0;for(const[m,d]of SN){ev.push([t,0,m+12,.3]);t+=d;}
   [48,48,55,48,53,48,53,48,55,48,0,48].forEach((r,b)=>{
     const pat=r?[0,7,12,16,12,7].map((o,i)=>[i,r+o]):[[0,48],[1,55],[2,64],[3,43],[4,50],[5,59]];
-    pat.forEach(([i,m])=>EV.push([b*6+i,m,i?.09:.13]));
+    pat.forEach(([i,m])=>ev.push([b*6+i,0,m,i?.09:.13]));
+    ev.push([b*6,1,r||48,.02,6]);
   });
-  EV.sort((a,b)=>a[0]-b[0]);
+  TRK.push({n:'平安夜',u:.29,len:75,ev:ev.sort((x,y)=>x[0]-y[0])});
 }
-const E8=.29,LOOP=75;let AC=null,MG=null,on=false,idx=0,loop0=0,timer=0;
+{
+  const ev=[];let t=0;for(const[m,d]of JB){ev.push([t,0,m+12,.3]);t+=d;}
+  [48,48,48,48,53,48,50,55,48,48,48,48,53,48,55,48].forEach((r,b)=>{
+    [[0,r,.13],[1,r+16,.07],[2,r+7,.1],[3,r+19,.07]].forEach(([i,m,v])=>ev.push([b*4+i,0,m,v]));
+    ev.push([b*4,1,r,.016,4]);
+    for(let i=0;i<8;i++)ev.push([b*4+i/2,2,0,0,i%2?.025:i%4?.06:.045]);
+  });
+  TRK.push({n:'铃儿响叮当',u:.4,len:66,ev:ev.sort((x,y)=>x[0]-y[0])});
+}
 const mtof=m=>440*Math.pow(2,(m-69)/12);
+const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let AC=null,MG=null,SG=null,NB=null,sil=null,on=false,ti=0,idx=0,t0=0,timer=0,npT=0;
+function audio(){
+  if(AC)return true;
+  try{
+    AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=.55;
+    const rv=AC.createConvolver(),len=AC.sampleRate*2.6,b=AC.createBuffer(2,len,AC.sampleRate);
+    for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
+    rv.buffer=b;const wet=AC.createGain();wet.gain.value=.32;MG.connect(AC.destination);MG.connect(rv);rv.connect(wet);wet.connect(AC.destination);
+    NB=AC.createBuffer(1,AC.sampleRate*.25,AC.sampleRate);const nd=NB.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+    return true;
+  }catch(e){AC=null;return false;}
+}
 function pluck(f,t,v){
-  const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0006,t+1.9);g.connect(MG);
+  const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0006,t+1.9);g.connect(SG);
   for(const[h,a]of[[1,1],[2,.3],[3,.1],[5.4,.05]]){
     const o=AC.createOscillator(),og=AC.createGain();o.frequency.value=f*h;og.gain.setValueAtTime(a,t);og.gain.exponentialRampToValueAtTime(.0001,t+(h>1?.9/h:1.9));
     o.connect(og);og.connect(g);o.start(t);o.stop(t+2);
   }
 }
+function pad(r,t,v,d){
+  const g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.5);g.gain.setValueAtTime(v,t+d-.3);g.gain.linearRampToValueAtTime(0,t+d+.4);
+  f.connect(g);g.connect(SG);
+  for(const o of[12,16,19]){const s=AC.createOscillator();s.type='triangle';s.frequency.value=mtof(r+o);s.detune.value=(Math.random()-.5)*10;s.connect(f);s.start(t);s.stop(t+d+.5);}
+}
+function bell(t,v){
+  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=6500;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+.16);s.connect(f);f.connect(g);g.connect(SG);s.start(t);s.stop(t+.2);
+}
+function nowPlaying(n,delay){clearTimeout(npT);npT=setTimeout(()=>{if(on)$('np').textContent='♪ 正在播放《'+n+'》';},Math.max(0,delay*1000));}
 function tick(){
-  const ahead=AC.currentTime+.35;
-  for(;;){const ev=EV[idx],tt=loop0+ev[0]*E8;if(tt>ahead)break;pluck(mtof(ev[1]),Math.max(tt,AC.currentTime),ev[2]);if(++idx>=EV.length){idx=0;loop0+=LOOP*E8;}}
+  if(!SG)return;
+  const ahead=AC.currentTime+.4;
+  for(;;){
+    const tr=TRK[ti],ev=tr.ev[idx],tt=t0+ev[0]*tr.u;if(tt>ahead)break;
+    const at=Math.max(tt,AC.currentTime);
+    if(ev[1]===0)pluck(mtof(ev[2]),at,ev[3]);else if(ev[1]===1)pad(ev[2],at,ev[3],ev[4]*tr.u);else bell(at,ev[4]);
+    if(++idx>=tr.ev.length){idx=0;t0+=tr.len*tr.u;ti=(ti+1)%TRK.length;nowPlaying(TRK[ti].n,t0-AC.currentTime);}
+  }
 }
-function audio(){
-  if(AC)return true;
+function unlock(){ // iPhone: a playing <audio> lets Web Audio sound even with the silent switch on
+  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+  if(!iOS||sil)return;
   try{
-    AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=0;
-    const rv=AC.createConvolver(),len=AC.sampleRate*2.6,b=AC.createBuffer(2,len,AC.sampleRate);
-    for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
-    rv.buffer=b;const wet=AC.createGain();wet.gain.value=.32;MG.connect(AC.destination);MG.connect(rv);rv.connect(wet);wet.connect(AC.destination);
-    return true;
-  }catch(e){AC=null;return false;}
+    const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+    v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+    for(let i=0;i<n;i++)v.setUint8(44+i,128);
+    sil=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));sil.loop=true;sil.setAttribute('playsinline','');
+    const pr=sil.play();if(pr&&pr.catch)pr.catch(()=>{});
+  }catch(e){}
 }
-function chime(){if(!on||!AC)return;[84,88,91,96].forEach((m,i)=>pluck(mtof(m),AC.currentTime+.02+i*.08,.16));}
-$('snd').addEventListener('click',()=>{
-  if(!audio())return;AC.resume&&AC.resume();on=!on;
-  const b=$('snd');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'暂停音乐':'播放音乐盒《平安夜》');
-  MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.setTargetAtTime(on?.55:0,AC.currentTime,.15);
-  clearInterval(timer);
-  if(on){idx=0;loop0=AC.currentTime+.15;timer=setInterval(tick,60);tick();}
-});
+function setSnd(){const b=$('snd'),l=on?'暂停音乐':'播放音乐';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',l);b.title=l;}
+function startMusic(){
+  if(!audio())return;unlock();
+  if(AC.state!=='running'&&AC.resume)AC.resume();
+  on=true;SG=AC.createGain();SG.connect(MG);ti=0;idx=0;t0=AC.currentTime+.5;
+  clearInterval(timer);timer=setInterval(tick,60);tick();setSnd();nowPlaying(TRK[0].n,.5);
+}
+function stopMusic(){
+  on=false;clearInterval(timer);clearTimeout(npT);$('np').textContent='';setSnd();
+  if(SG){const g=SG;g.gain.setTargetAtTime(0,AC.currentTime,.1);setTimeout(()=>g.disconnect(),1500);SG=null;}
+}
+function chime(){if(!on||!SG)return;[84,88,91,96].forEach((m,i)=>pluck(mtof(m),AC.currentTime+.02+i*.08,.16));}
+$('snd').addEventListener('click',()=>on?stopMusic():startMusic());
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden){if(AC.suspend)AC.suspend();}else if(on&&AC.resume)AC.resume();});
+
+/* ---------- the gift screen: one tap opens the tree and starts the music ---------- */
+function openGift(){
+  if(!document.body.classList.contains('wait'))return;
+  document.body.classList.remove('wait');$('gift').classList.add('gone');
+  if(reduce)ex=0;exT=0;startMusic();
+  setTimeout(()=>{$('gift').hidden=true;},1000);
+}
+$('gift').addEventListener('click',openGift);
+$('gift').addEventListener('pointermove',e=>sparkle(e.clientX,e.clientY,1));
 
 requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame);});
 }
