@@ -108,7 +108,7 @@ const camAt=s=>{
 };
 
 /* ---------- particles: every point has a place in the tree and a place in the galaxy ---------- */
-const q=innerWidth<760?.62:1,D=[];
+const q=/[#&]hq\b/.test(location.hash)?1:innerWidth<760?.62:1,D=[];
 const scat=()=>{
   let x,y,z;
   if(rnd()<.12){const r=6+rnd()*10,a=rnd()*TAU,b=Math.acos(rnd()*2-1);x=r*Math.sin(b)*Math.cos(a);y=r*Math.cos(b)*.6;z=r*Math.sin(b)*Math.sin(a);}
@@ -169,7 +169,7 @@ void main(){
   float lit=max(clamp((uComet-h)*30.,0.,1.),uRing);
   if(ty<.5)a=(.22+.1*sin(uT*.8+sd*60.))*(.4+.6*lit);
   else if(ty<1.5)a=(.5+.22*sin(uT*1.2+sd*80.))*(.3+.7*lit);
-  else if(ty<2.5){float d=uComet-h,fl=exp(-d*d*1600.)*step(.001,uComet)*(1.-uRing),w=pow(.5+.5*sin(h*80.-uT*2.4),6.);a=mix(.26,.6+.5*w,lit)+2.2*fl;sz*=1.+fl*1.4;}
+  else if(ty<2.5){float d=uComet-h,fl=exp(-d*d*1600.)*step(.001,uComet)*(1.-uRing),w=pow(.5+.5*sin(h*80.-uT*2.4),6.);a=mix(.26,.6+.5*w,lit)+1.3*fl;sz*=1.+fl*.8;}
   else if(ty<3.5)a=mix(.03,.15+.95*pow(.5+.5*sin(uT*(.6+sd*1.8)+sd*100.),3.),lit);
   else if(ty<4.5)a=(.45+.1*sin(uT*1.5+sd*9.))*(.3+.7*lit);
   else a=(.4+.3*sin(uT*.8+sd*70.))*uRing;
@@ -215,7 +215,7 @@ const rY=(w,a)=>{const c=Math.cos(a),s=Math.sin(a);return[c*w[0]-s*w[2],w[1],s*w
 let W=0,H=0,DPR=1,dist=24,P,V,scale=1,offY=0,Dc=24;
 const proj=v=>{const c=xf(P,xf(V,[v[0],v[1],v[2],1]));return[(c[0]/c[3]*.5+.5)*fx.width,(.5-c[1]/c[3]*.5)*fx.height,c[3]];};
 function fit(){
-  DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  DPR=+((location.hash.match(/[#&]dpr=([\d.]+)/)||[])[1])||Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
   for(const c of[bg,cv,fx]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);}
   const asp=W/H,tn=Math.tan(FOV/2),top=H*(asp<.8?.1:.07),bot=H*(asp<.8?.78:.8);
   dist=Math.max(12/(2*((bot-top)/H)*tn),9.4/(2*asp*tn),14);
@@ -291,7 +291,7 @@ function drawMote(){
   const k2=scale/p[2]/56,climb=s>CLIMB;
   let pulse=0;for(const[t]of INTRO)if(s>t)pulse+=Math.exp(-(s-t)*2.2);
   trail.unshift([p[0],p[1]]);while(trail.length>(climb?44:24))trail.pop();
-  for(let i=trail.length-1;i>0;i--){const f=1-i/trail.length,z=(2+12*f*f)*k2;ctx.globalAlpha=f*(climb?.42:.35);ctx.drawImage(SG,trail[i][0]-z/2,trail[i][1]-z/2,z,z);}
+  for(let i=trail.length-1;i>0;i--){const f=1-i/trail.length,z=(2+10*f*f)*k2;ctx.globalAlpha=f*(climb?.3:.35);ctx.drawImage(SG,trail[i][0]-z/2,trail[i][1]-z/2,z,z);}
   const core=s>=MEL&&s<GATHER+2?1+1.4*ease(clamp((s-MEL)/1.5))*(1-.5*clamp((s-GATHER)/2)):1;
   const g=(44+30*pulse)*core*k2*(.92+.08*Math.sin(T*2.1)),c=(8+5*pulse)*k2*(climb?1.3:1);
   ctx.globalAlpha=.85;ctx.drawImage(SG,p[0]-g/2,p[1]-g/2,g,g);
@@ -407,14 +407,14 @@ function drawSky(dt){ // behind the tree: shooting stars and fireworks, with fad
   }
   for(let i=flashes.length-1;i>=0;i--){
     const f=flashes[i];f.l+=dt;const u=f.l/.4;if(u>=1){flashes.splice(i,1);continue;}
-    const z=150*DPR*(.6+u);bx.globalAlpha=(1-u)*.45;bx.drawImage(FWC[0],f.x-z/2,f.y-z/2,z,z);
+    const z=90*DPR*(.6+u);bx.globalAlpha=(1-u)*.3;bx.drawImage(FWC[1],f.x-z/2,f.y-z/2,z,z);
   }
   for(let i=fsp.length-1;i>=0;i--){
     const p=fsp[i];p.l+=dt;if(p.l>p.m){fsp.splice(i,1);continue;}
     const f=Math.exp(-p.dr*dt);p.vx*=f;p.vy*=f;p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
     const k2=1-p.l/p.m;let al=Math.min(1,k2/.25);
     if(p.k==='glitter'&&k2<.6)al*=rnd()<.5?1.3:.12;
-    const z=p.s*(.5+.5*k2);bx.globalAlpha=Math.min(al,1);bx.drawImage(FWC[k2>.7?0:k2>.42?1:k2>.2?2:3],p.x-z/2,p.y-z/2,z,z);
+    const z=p.s*(.5+.5*k2);bx.globalAlpha=Math.min(al,1)*.8;bx.drawImage(FWC[k2>.86?0:k2>.5?1:k2>.24?2:3],p.x-z/2,p.y-z/2,z,z);
   }
   bx.globalAlpha=1;
 }
@@ -547,8 +547,8 @@ function bloom(t){ // the star lights: a soft low fall and a shimmer
   noise(t,'lowpass',2400,200,.07,2.2,MUS);
   [84,88,91,95,98,100].forEach((m,i)=>piano(m,t+.06+i*.09,.5-.05*i,3));
 }
-function firework(kind){
-  if(!AC||!FXG||muted)return;const t=AC.currentTime+.3+Math.random()*.25;
+function firework(kind,when){
+  if(!AC||!FXG||muted)return;const t=when!=null?when:AC.currentTime+.3+Math.random()*.25;
   noise(t,'lowpass',700,80,.16,1.8,FXG);
   if(kind!=='willow')for(let i=0;i<12;i++)noise(t+.3+Math.random()*1.1,'highpass',4500,4500,.018,.05,FXG);
 }
@@ -647,6 +647,18 @@ if(/[#&]dev\b/.test(location.hash))window.__x={ // for checking frames by hand: 
     const d=buf.getChannelData(0),w=44100*4,out=[];
     for(let i=0;i<d.length;i+=w){let pk=0,ss=0;for(let j=i;j<Math.min(i+w,d.length);j++){const v=Math.abs(d[j]);if(v>pk)pk=v;ss+=v*v;}out.push((i/44100)+'s pk '+(20*Math.log10(pk||1e-9)).toFixed(1)+' rms '+(10*Math.log10(ss/w||1e-12)).toFixed(1));}
     return out.join(' | ');
+  },
+  film0(){paused=true;$('go').hidden=true;phase='film';sT=0;fwI=0;ignited=false;unfolded=false;titled=false;trail.length=0;flare=0;Vs=1;targets(0);camK=1.4;camY=CY;camT=.05;document.body.className='film';},
+  vars:()=>({sT,Vl,titled,TITLE,DPR,cv,bg,fx}),
+  async wav(sec=82){ // the soundtrack as a 16-bit WAV, fireworks included, faded at both ends
+    const keep=[AC,OUT,BUS,FXG,MUS,PW,NB],sr=44100;AC=new OfflineAudioContext(2,sr*sec,sr);graph();MUS=AC.createGain();MUS.connect(BUS);
+    for(const e of buildFilm(0))if(e[0]<sec-1)e[1](e[0]);
+    FW.forEach(f=>firework(f[1],f[0]+.3));
+    const buf=await AC.startRendering();[AC,OUT,BUS,FXG,MUS,PW,NB]=keep;
+    const L=buf.getChannelData(0),R=buf.getChannelData(1),n=L.length,ab=new ArrayBuffer(44+n*4),v=new DataView(ab),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+    w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
+    for(let i=0;i<n;i++){const g=Math.min(1,i/(sr*.3),(n-i)/(sr*1.8));v.setInt16(44+i*4,clamp(L[i]*g,-1,1)*32767,true);v.setInt16(46+i*4,clamp(R[i]*g,-1,1)*32767,true);}
+    return new Blob([ab],{type:'audio/wav'});
   },
   st:()=>({phase,sT:+sT.toFixed(2),Gs:+Gs.toFixed(2),Cs:+Cs.toFixed(2),Rs:+Rs.toFixed(2),Gal:+Gal.toFixed(2),Vl:+Vl.toFixed(2),camK:+camK.toFixed(2),dist:+dist.toFixed(1),N,IGN,TITLE,END})
 };
